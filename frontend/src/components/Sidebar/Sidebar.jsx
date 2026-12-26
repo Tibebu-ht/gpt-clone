@@ -7,10 +7,26 @@ import {
   Code2,
   FolderKanban,
   PanelLeftClose,
+  LogOut,
 } from 'lucide-react';
 import styles from './Sidebar.module.css';
 
-export default function Sidebar() {
+function getInitials(name, email) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+export default function Sidebar({ user, onLogout }) {
+  const providerLabel = user?.providers?.length
+    ? user.providers
+        .map(p => (p === 'github' ? 'GitHub' : 'Google'))
+        .join(' · ')
+    : 'Email account';
+
   return (
     <aside className={styles.sidebar}>
       <div className={styles.header}>
@@ -54,6 +70,38 @@ export default function Sidebar() {
           <span>Projects</span>
         </a>
       </nav>
+
+      {user && (
+        <div className={styles.footer}>
+          <div className={styles.user} title={user.email}>
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className={styles.avatarImg}
+                referrerPolicy='no-referrer'
+              />
+            ) : (
+              <div className={styles.avatar}>
+                {getInitials(user.name, user.email)}
+              </div>
+            )}
+            <div className={styles.userInfo}>
+              <span className={styles.userName}>{user.name}</span>
+              <span className={styles.userPlan}>{providerLabel}</span>
+            </div>
+            <button
+              type='button'
+              className={styles.logoutIconBtn}
+              onClick={onLogout}
+              title='Sign out'
+              aria-label='Sign out'
+            >
+              <LogOut size={16} />
+            </button>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

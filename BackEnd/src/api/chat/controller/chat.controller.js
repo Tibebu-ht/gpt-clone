@@ -9,11 +9,11 @@ import { createConversationService, getRecentConversationsRows } from "../servic
 // console.log(response.text);
 
 
-export async function  createConversationController(req, res, next) {
+export async function createConversationController(req, res, next) {
   try {
-    const { question }= req.body;
+    const { question } = req.body;
 
-    const result = await createConversationService(question);
+    const result = await createConversationService(req.user.id, question);
     res.status(201).json({
       success: true,
       message: "Conversation created successfully",
@@ -25,7 +25,7 @@ export async function  createConversationController(req, res, next) {
 }
 export async function getConversationsController(req, res, next) {
   try {
-    const result = await getRecentConversationsRows(100);
+    const result = await getRecentConversationsRows(req.user.id, 100);
     res.status(200).json({
       success: true,
       message: "Conversation fetched successfully",

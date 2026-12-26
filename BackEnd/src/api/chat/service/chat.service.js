@@ -8,17 +8,19 @@ const MODEL = process.env.GEMINI_MODEL;
 const geminiClient = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
 // a function  (get fuction ) serves as new response for finished path and old history for new path
-export const getRecentConversationsRows = async (limit = 5) => {
-  const normalizedLimit = Number.parseInt(limit, 5);
+export const getRecentConversationsRows = async (userId, limit = 5) => {
+  const normalizedLimit = Number.parseInt(limit, 10);
   const safeLimit =
     Number.isNaN(normalizedLimit) || normalizedLimit <= 0
       ? 20
-      : normalizedLimit;
+      : Math.min(normalizedLimit, 200);
   const [rows] = await db.execute(
     `SELECT id, role, content, created_at
     FROM conversations
+    WHERE user_id = ?
     ORDER BY id DESC
     LIMIT ${safeLimit}`,
+    [userId],
   );
   return rows.reverse();
 };
@@ -44,14 +46,14 @@ const generateAssistantAnswer = async ({ historyRows=[], question }) => {
 
   return {
     text: result.text,
-    totalTokens: result.usageMetadata.totalTokenCount,
+    totalTokens: result.usageMetadata?.totalTokenCount ?? 0,
   };
 };
 
-const getMessageById = async (messageId) => {
+const getMessageById = async (messageId, userId) => {
   const [rows] = await db.execute(
-    "SELECT id, role, content, token_count, created_at FROM conversations WHERE id=? LIMIT 1",
-    [messageId],
+    "SELECT id, role, content, token_count, created_at FROM conversations WHERE id=? AND user_id=? LIMIT 1",
+    [messageId, userId],
   );
   if (!rows[0]) return null;
   return {
@@ -63,7 +65,7 @@ const getMessageById = async (messageId) => {
   };
 };
 
-export async function createConversationService(question) {
+export async function createConversationService(userId, question) {
   // start with try catch
   try {
     //1st step accepts question with validation
@@ -73,12 +75,12 @@ export async function createConversationService(question) {
       throw error;
     }
     //3rd get rescent converstion or history(create the get fuction which can act as new response for finished path and old history for new path)
-    const historyRows = await getRecentConversationsRows(5);
+    const historyRows = await getRecentConversationsRows(userId, 5);
 
     // 2nd step inserts new conversation(question) int db(you can use "query" or "excute" function) in this case in to content
     const [result] = await db.execute(
-      'INSERT INTO conversations (content, role) VALUES (?,"user")',
-      [question],
+      'INSERT INTO conversations (user_id, content, role) VALUES (?, ?, "user")',
+      [userId, question],
     );
 
     //5th step bring or fetching assistant answer from ai(created above)
@@ -88,14 +90,15 @@ export async function createConversationService(question) {
     });
 //6th step insert the response from ai into tables of db
     const [createAssistantMessageResult] = await db.execute(
-      "INSERT INTO conversations (role, content, token_count) VALUES (?,?,?)",
-      ["assistant", text, totalTokens],
+      "INSERT INTO conversations (user_id, role, content, token_count) VALUES (?,?,?,?)",
+      [userId, "assistant", text, totalTokens],
     );
 
     //7th step fetch conversations of user question(saved in step -2)  and assitant assistant answer(saved instep -6) from db
-    const userConversation = await getMessageById(result.insertId);
+    const userConversation = await getMessageById(result.insertId, userId);
     const assistantConversation = await getMessageById(
       createAssistantMessageResult.insertId,
+      userId,
     );
 // 8th send or return to the client through get function
     return {

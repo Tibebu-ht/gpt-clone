@@ -1,14 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { api } from './api/client';
+import { useAuth } from './context/AuthContext';
+import AuthScreen from './components/AuthScreen/AuthScreen';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageList from './components/MessageList/MessageList';
 import ChatInput from './components/ChatInput/ChatInput';
 import './App.css';
 
-const API_BASE_URL = 'http://localhost:3777/api';
-
 function App() {
+  const { user, isCheckingAuth, logout, clearUser, setAuthError } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
@@ -17,23 +18,37 @@ function App() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const fetchConversations = useCallback(async () => {
+    try {
+      const response = await api.get('/chat/conversations');
+      if (response.data.success) {
+        setConversations(response.data.data || []);
+      }
+    } catch (error) {
+      if (error.response?.status === 401) {
+        setConversations([]);
+        clearUser();
+        return;
+      }
+      console.error('Error fetching conversations:', error);
+    }
+  }, [clearUser]);
+
   useEffect(() => {
-    fetchConversations();
-  }, []);
+    if (user) {
+      fetchConversations();
+    } else {
+      setConversations([]);
+    }
+  }, [user, fetchConversations]);
 
   useEffect(() => {
     scrollToBottom();
   }, [conversations, isLoading]);
 
-  const fetchConversations = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/chat/conversations`);
-      if (response.data.success) {
-        setConversations(response.data.data || []);
-      }
-    } catch (error) {
-      console.error('Error fetching conversations:', error);
-    }
+  const handleLogout = async () => {
+    await logout();
+    setConversations([]);
   };
 
   const handleSendMessage = async question => {
@@ -47,7 +62,7 @@ function App() {
     setIsLoading(true);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/chat/conversations`, {
+      const response = await api.post('/chat/conversations', {
         question,
       });
       if (response.data.success) {
@@ -59,6 +74,13 @@ function App() {
         });
       }
     } catch (error) {
+      if (error.response?.status === 401) {
+        setAuthError('Your session expired. Please sign in again.');
+        setConversations([]);
+        clearUser();
+        return;
+      }
+
       console.error('Error posting conversation:', error);
 
       // Extract error message from backend response or use a realistic fallback
@@ -79,12 +101,24 @@ function App() {
     }
   };
 
+  if (isCheckingAuth) {
+    return (
+      <div className='auth-loading'>
+        <div className='auth-loading-spinner' aria-label='Loading session' />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
   return (
     <div className='app'>
-      <Sidebar />
+      <Sidebar user={user} onLogout={handleLogout} />
 
       <main className='chat'>
-        <ChatHeader />
+        <ChatHeader user={user} onLogout={handleLogout} />
 
         <MessageList
           conversations={conversations}
