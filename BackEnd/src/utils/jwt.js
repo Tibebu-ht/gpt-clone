@@ -17,6 +17,20 @@ function getJwtSecret() {
   return secret;
 }
 
+function getCookieSameSite() {
+  const value = String(process.env.COOKIE_SAME_SITE || "lax")
+    .trim()
+    .toLowerCase();
+  if (value === "none" || value === "strict" || value === "lax") {
+    return value;
+  }
+  return "lax";
+}
+
+function isSecureCookie(sameSite) {
+  return process.env.NODE_ENV === "production" || sameSite === "none";
+}
+
 export function signAuthToken(user) {
   return jwt.sign(
     {
@@ -35,21 +49,43 @@ export function verifyAuthToken(token) {
 }
 
 export function getAuthCookieOptions() {
+  const sameSite = getCookieSameSite();
   return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite,
+    secure: isSecureCookie(sameSite),
     path: "/",
     maxAge: DEFAULT_COOKIE_MAX_AGE_MS,
   };
 }
 
-export function getOAuthStateCookieOptions() {
+export function getClearAuthCookieOptions() {
+  const sameSite = getCookieSameSite();
   return {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite,
+    secure: isSecureCookie(sameSite),
+    path: "/",
+  };
+}
+
+export function getOAuthStateCookieOptions() {
+  const sameSite = getCookieSameSite();
+  return {
+    httpOnly: true,
+    sameSite,
+    secure: isSecureCookie(sameSite),
     path: "/api/auth",
     maxAge: 10 * 60 * 1000, // 10 minutes
+  };
+}
+
+export function getClearOAuthStateCookieOptions() {
+  const sameSite = getCookieSameSite();
+  return {
+    httpOnly: true,
+    sameSite,
+    secure: isSecureCookie(sameSite),
+    path: "/api/auth",
   };
 }

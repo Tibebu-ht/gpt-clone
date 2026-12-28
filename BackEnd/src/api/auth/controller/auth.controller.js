@@ -2,6 +2,8 @@ import {
   AUTH_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
   getAuthCookieOptions,
+  getClearAuthCookieOptions,
+  getClearOAuthStateCookieOptions,
   getOAuthStateCookieOptions,
   signAuthToken,
 } from "../../../utils/jwt.js";
@@ -66,12 +68,7 @@ export async function loginController(req, res, next) {
 }
 
 export function logoutController(req, res) {
-  res.clearCookie(AUTH_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-  });
+  res.clearCookie(AUTH_COOKIE_NAME, getClearAuthCookieOptions());
   res.status(200).json({
     success: true,
     message: "Signed out successfully",
@@ -112,12 +109,7 @@ function createOAuthStartController(provider) {
 function createOAuthCallbackController(provider) {
   return async (req, res) => {
     const rawStateCookie = req.cookies?.[OAUTH_STATE_COOKIE_NAME] || "";
-    res.clearCookie(OAUTH_STATE_COOKIE_NAME, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/api/auth",
-    });
+    res.clearCookie(OAUTH_STATE_COOKIE_NAME, getClearOAuthStateCookieOptions());
 
     try {
       if (req.query.error) {

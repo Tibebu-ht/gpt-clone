@@ -1,7 +1,8 @@
 import "dotenv/config";
+import { pathToFileURL } from "url";
 import db from "./db.config.js";
 
-async function migrate() {
+export async function runMigrations({ closePool = false } = {}) {
   try {
     console.log("Running database migrations...");
 
@@ -96,12 +97,20 @@ async function migrate() {
     }
 
     console.log("Migrations completed successfully!");
-  } catch (error) {
-    console.error("Migration failed:", error.message);
-    process.exitCode = 1;
   } finally {
-    await db.end();
+    if (closePool) {
+      await db.end();
+    }
   }
 }
 
-migrate();
+const isDirectRun =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectRun) {
+  runMigrations({ closePool: true }).catch((error) => {
+    console.error("Migration failed:", error.message);
+    process.exitCode = 1;
+  });
+}

@@ -12,11 +12,14 @@ function createHttpError(message, status = 400) {
 }
 
 function getBackendUrl() {
-  return (process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3777}`).replace(/\/+$/, "");
+  return (process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, "");
 }
 
 export function getFrontendUrl() {
-  return (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const firstOrigin = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")[0]
+    .trim();
+  return firstOrigin.replace(/\/+$/, "");
 }
 
 function formatUserRow(row, providers = []) {
